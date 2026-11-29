@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use qiskit-neat-fold in your research or QEC workflow, please cite it as below."
+title: "qiskit-neat-fold: Pre-flight Clifford noise-survival verification and syndrome readout conflict guard"
+version: 0.2.0
+date-released: 2026-11-29
+authors:
+  - family-names: "Bernardino"
+    given-names: "Kleiton"
+repository-code: "https://github.com/kleitonbernardino-lab/qiskit-neat-fold"
+url: "https://qiskit-neat-fold.vercel.app"
+license: "MIT"
+keywords:
+  - quantum-computing
+  - quantum-error-correction
+  - qiskit
+  - stim
+  - clifford-circuits
+  - ibm-quantum
