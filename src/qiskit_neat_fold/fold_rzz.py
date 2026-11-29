@@ -123,7 +123,10 @@ class FoldRzzAnglePass(TransformationPass):
                 theta_val, tol=self.target_tolerance
             )
             if phase_shift:
-                dag.global_phase = (float(dag.global_phase) + phase_shift) % (2.0 * math.pi)
+                if isinstance(dag.global_phase, ParameterExpression) and dag.global_phase.parameters:
+                    dag.global_phase = dag.global_phase + phase_shift
+                else:
+                    dag.global_phase = (float(dag.global_phase) + phase_shift) % (2.0 * math.pi)
 
             sub_dag = DAGCircuit()
             q0 = node.qargs[0]

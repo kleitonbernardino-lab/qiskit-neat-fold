@@ -189,3 +189,70 @@ def test_wsgi_and_http_invalid_json_constants():
     dh = DummyHandler('{"theta": NaN}')
     dh.do_POST()
     assert dh._status == 400
+
+
+def test_root_index_reexports_api_index_ssot():
+    import index as root_index
+    import api.index as api_index
+
+    assert root_index.app is api_index.app
+    assert root_index.handler is api_index.handler
+    assert root_index.handle_api_request is api_index.handle_api_request
+
+
+def test_wsgi_utf8_oversize_method_and_404_guards():
+    import io
+    import math
+    from api.index import MAX_BODY_BYTES, app, handle_api_request
+
+    def call_wsgi(method: str, path: str, body_bytes: bytes = b"", content_length: str | None = None, query: str = ""):
+        captured = {}
+
+        def start_response(status, headers):
+            captured["status"] = status
+            captured["headers"] = dict(headers)
+
+        env = {
+            "REQUEST_METHOD": method,
+            "PATH_INFO": path,
+            "QUERY_STRING": query,
+            "wsgi.input": io.BytesIO(body_bytes),
+        }
+        if content_length is not None:
+            env["CONTENT_LENGTH"] = content_length
+        elif body_bytes:
+            env["CONTENT_LENGTH"] = str(len(body_bytes))
+        out = b"".join(app(env, start_response))
+        return captured["status"], captured["headers"], out
+
+    # 1. Invalid UTF-8 bytes -> 400 (no unhandled UnicodeDecodeError)
+    st_utf8, _, _ = call_wsgi("POST", "/api/fold", b"\xff\xfe\xfd")
+    assert st_utf8.startswith("400")
+
+    # 2. Oversize payload (64 KB + 1 byte) -> 413 Payload Too Large
+    big_body = b"{" + (b" " * MAX_BODY_BYTES) + b"}"
+    st_big, _, _ = call_wsgi("POST", "/api/fold", big_body)
+    assert st_big.startswith("413")
+
+    # 3. Malformed or negative Content-Length -> 400
+    st_bad_cl, _, _ = call_wsgi("POST", "/api/fold", b"{}", content_length="not-an-int")
+    assert st_bad_cl.startswith("400")
+    st_neg_cl, _, _ = call_wsgi("POST", "/api/fold", b"{}", content_length="-5")
+    assert st_neg_cl.startswith("400")
+
+    # 4. Unsupported HTTP method -> 405 Method Not Allowed with Allow header
+    st_del, hdr_del, _ = call_wsgi("DELETE", "/api/fold")
+    assert st_del.startswith("405")
+    assert "GET, POST" in hdr_del.get("Allow", "")
+
+    # 5. Unknown GET route -> 404 Not Found; /api/health -> 200 OK
+    st_miss, _, _ = call_wsgi("GET", "/unknown-route")
+    assert st_miss.startswith("404")
+    st_ok, _, _ = call_wsgi("GET", "/index.py", query="__path=/api/health")
+    assert st_ok.startswith("200")
+
+    # 6. /api/fold exposes exact global_phase_shift distinguishing +pi vs -pi
+    _, d_pos_pi = handle_api_request("/api/fold", {"theta": math.pi})
+    _, d_neg_pi = handle_api_request("/api/fold", {"theta": -math.pi})
+    assert math.isclose(d_pos_pi["global_phase_shift"], 1.5 * math.pi, abs_tol=1e-12)
+    assert math.isclose(d_neg_pi["global_phase_shift"], 0.5 * math.pi, abs_tol=1e-12)

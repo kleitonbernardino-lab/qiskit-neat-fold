@@ -34,7 +34,7 @@ def main():
     print("\n2. Zero-RU Pre-Dispatch Analysis:")
     print(f"   - Viable: {result.is_viable}")
     print(f"   - Exact Clifford Circuit: {result.is_clifford}")
-    print(f"   - Estimated Signal Retention (Pauli-Lindblad proxy): {result.estimated_retention:.2%}")
+    print(f"   - Estimated Signal Retention (first-order heuristic attenuation proxy): {result.estimated_retention:.2%}")
     print(f"   - Calibration Baseline: {result.calibration_source}")
     print(f"   - Circuit Depth: {result.depth}")
     print(f"   - 2Q Gates: {result.num_2q_gates}")

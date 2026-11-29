@@ -11,16 +11,23 @@ import math
 import os
 import sys
 from http.server import BaseHTTPRequestHandler
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
-_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if os.path.basename(os.path.dirname(os.path.abspath(__file__))) == "api" else os.path.dirname(os.path.abspath(__file__))
+_ROOT = (
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if os.path.basename(os.path.dirname(os.path.abspath(__file__))) == "api"
+    else os.path.dirname(os.path.abspath(__file__))
+)
 _SRC = os.path.join(_ROOT, "src")
 if _SRC not in sys.path:
     sys.path.insert(0, _SRC)
 
-from qiskit_neat_fold.fold_rzz import fold_angle_half_pi
+from qiskit_neat_fold import __version__
+from qiskit_neat_fold.fold_rzz import fold_angle_half_pi_with_phase
 from qiskit_neat_fold.preflight import estimate_circuit_attenuation
 from qiskit_neat_fold.conflict_detector import MitigationConflictDetector
+
+MAX_BODY_BYTES = 65536
 
 HTML_PAGE = """<!DOCTYPE html>
 <html lang="en">
@@ -151,7 +158,6 @@ def compute_preflight_metrics(
     )
 
 
-
 def _resolve_vercel_path(raw_path: str, query_string: str = "") -> str:
     parsed = urlparse(raw_path)
     qs = parse_qs(query_string or parsed.query)
@@ -159,14 +165,15 @@ def _resolve_vercel_path(raw_path: str, query_string: str = "") -> str:
         return qs["__path"][0]
     return parsed.path or "/"
 
-def handle_api_request(path: str, payload: Any) -> tuple[int, Dict[str, Any]]:
+
+def handle_api_request(path: str, payload: Any) -> Tuple[int, Dict[str, Any]]:
     if not isinstance(payload, dict):
         return 400, {"status": "error", "message": "Request JSON body must be an object."}
     try:
         if path in ("/api/fold", "/fold"):
             theta = _require_strict_number(payload, "theta")
             tol = _require_strict_number(payload, "tol", default=1e-12)
-            folded_theta, neg, reflected, is_id = fold_angle_half_pi(theta, tol=tol)
+            folded_theta, neg, reflected, is_id, phase_shift = fold_angle_half_pi_with_phase(theta, tol=tol)
             return 200, {
                 "status": "success",
                 "input_theta": theta,
@@ -175,6 +182,7 @@ def handle_api_request(path: str, payload: Any) -> tuple[int, Dict[str, Any]]:
                 "reflected": reflected,
                 "is_identity": is_id,
                 "is_odd_pi_zz": bool(reflected and folded_theta == 0.0),
+                "global_phase_shift": phase_shift,
             }
 
         if path in ("/api/preflight", "/preflight"):
@@ -223,71 +231,138 @@ def handle_api_request(path: str, payload: Any) -> tuple[int, Dict[str, Any]]:
         return 400, {"status": "error", "message": str(exc)}
 
 
+def _handle_get_route(path: str) -> Tuple[int, str, bytes]:
+    if path in ("", "/index.html", "/demo"):
+        return 200, "text/html; charset=utf-8", HTML_PAGE.encode("utf-8")
+    if path in ("/api/health", "/health"):
+        body = json.dumps({"status": "ok", "package": "qiskit-neat-fold", "version": __version__}).encode("utf-8")
+        return 200, "application/json; charset=utf-8", body
+    body = json.dumps({"status": "error", "message": "Not found"}).encode("utf-8")
+    return 404, "application/json; charset=utf-8", body
+
+
+def _read_and_parse_json_body(stream: Any, raw_content_length: Any) -> Tuple[int, Any]:
+    if raw_content_length is None or raw_content_length == "":
+        length = 0
+    else:
+        try:
+            length = int(raw_content_length)
+        except (TypeError, ValueError):
+            return 400, {"status": "error", "message": "Invalid Content-Length header."}
+    if length < 0:
+        return 400, {"status": "error", "message": "Negative Content-Length header is invalid."}
+    if length > MAX_BODY_BYTES:
+        return 413, {"status": "error", "message": f"Request body exceeds maximum size of {MAX_BODY_BYTES} bytes."}
+
+    raw_bytes = stream.read(length) if length > 0 else b""
+    try:
+        raw_text = raw_bytes.decode("utf-8") if raw_bytes else "{}"
+    except UnicodeDecodeError:
+        return 400, {"status": "error", "message": "Request body must be valid UTF-8 encoded JSON."}
+
+    try:
+        payload = (
+            json.loads(
+                raw_text,
+                parse_constant=lambda c: (_ for _ in ()).throw(ValueError(f"Invalid JSON constant: {c}")),
+            )
+            if raw_text.strip()
+            else {}
+        )
+    except (json.JSONDecodeError, ValueError, RecursionError) as exc:
+        return 400, {"status": "error", "message": f"Invalid JSON: {exc}"}
+
+    return 200, payload
+
+
 class handler(BaseHTTPRequestHandler):
-    def _send_json(self, status: int, data: dict):
-        body = json.dumps(data, indent=2).encode("utf-8")
+    def _send_bytes(self, status: int, content_type: str, body: bytes, extra_headers: list[tuple[str, str]] | None = None):
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
         self.end_headers()
         self.wfile.write(body)
 
-    def _send_html(self, html_content: str):
-        body = html_content.encode("utf-8")
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+    def _send_json(self, status: int, data: dict, extra_headers: list[tuple[str, str]] | None = None):
+        body = json.dumps(data, indent=2).encode("utf-8")
+        self._send_bytes(status, "application/json; charset=utf-8", body, extra_headers=extra_headers)
 
     def do_GET(self):
-        path = self.path.split("?")[0].rstrip("/")
-        if path in ("", "/index.html", "/demo"):
-            self._send_html(HTML_PAGE)
-        elif path in ("/api/health", "/health"):
-            self._send_json(200, {"status": "ok", "package": "qiskit-neat-fold"})
-        else:
-            self._send_json(404, {"status": "error", "message": "Not found"})
+        path = _resolve_vercel_path(self.path).rstrip("/")
+        status, content_type, body = _handle_get_route(path)
+        self._send_bytes(status, content_type, body)
 
     def do_POST(self):
-        path = self.path.split("?")[0].rstrip("/")
-        content_length = int(self.headers.get("Content-Length", 0))
-        raw_body = self.rfile.read(content_length).decode("utf-8") if content_length > 0 else "{}"
-        try:
-            payload = json.loads(raw_body, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(f'Invalid JSON constant: {c}'))) if raw_body.strip() else {}
-        except (json.JSONDecodeError, ValueError) as exc:
-            self._send_json(400, {"status": "error", "message": f"Invalid JSON: {exc}"})
+        path = _resolve_vercel_path(self.path).rstrip("/")
+        parse_status, parsed_or_err = _read_and_parse_json_body(self.rfile, self.headers.get("Content-Length"))
+        if parse_status != 200:
+            self._send_json(parse_status, parsed_or_err)
             return
-        status, data = handle_api_request(path, payload)
+        status, data = handle_api_request(path, parsed_or_err)
         self._send_json(status, data)
+
+    def _reject_method(self):
+        self._send_json(
+            405,
+            {"status": "error", "message": f"Method {self.command} not allowed."},
+            extra_headers=[("Allow", "GET, POST")],
+        )
+
+    do_PUT = _reject_method
+    do_DELETE = _reject_method
+    do_PATCH = _reject_method
+    do_OPTIONS = _reject_method
+
+
+_HTTP_STATUS_TEXT = {
+    200: "200 OK",
+    400: "400 Bad Request",
+    404: "404 Not Found",
+    405: "405 Method Not Allowed",
+    413: "413 Payload Too Large",
+}
 
 
 def app(environ, start_response):
-    method = environ.get("REQUEST_METHOD", "GET").upper()
+    method = (environ.get("REQUEST_METHOD") or "GET").upper()
     path = _resolve_vercel_path(environ.get("PATH_INFO", "/"), environ.get("QUERY_STRING", "")).rstrip("/")
+
     if method == "GET":
-        if path in ("", "/index.html", "/demo"):
-            body = HTML_PAGE.encode("utf-8")
-            start_response("200 OK", [("Content-Type", "text/html; charset=utf-8"), ("Content-Length", str(len(body)))])
-            return [body]
-        body = json.dumps({"status": "ok", "package": "qiskit-neat-fold"}).encode("utf-8")
-        start_response("200 OK", [("Content-Type", "application/json; charset=utf-8"), ("Content-Length", str(len(body)))])
+        status_code, content_type, body = _handle_get_route(path)
+        start_response(
+            _HTTP_STATUS_TEXT.get(status_code, f"{status_code} Error"),
+            [("Content-Type", content_type), ("Content-Length", str(len(body)))],
+        )
         return [body]
 
-    try:
-        length = int(environ.get("CONTENT_LENGTH") or 0)
-    except ValueError:
-        length = 0
-    raw = environ["wsgi.input"].read(length).decode("utf-8") if length > 0 else "{}"
-    try:
-        payload = json.loads(raw, parse_constant=lambda c: (_ for _ in ()).throw(ValueError(f'Invalid JSON constant: {c}'))) if raw.strip() else {}
-    except (json.JSONDecodeError, ValueError) as exc:
-        body = json.dumps({"status": "error", "message": f"Invalid JSON: {exc}"}).encode("utf-8")
-        start_response("400 Bad Request", [("Content-Type", "application/json; charset=utf-8"), ("Content-Length", str(len(body)))])
+    if method != "POST":
+        body = json.dumps({"status": "error", "message": f"Method {method} not allowed."}).encode("utf-8")
+        start_response(
+            "405 Method Not Allowed",
+            [
+                ("Content-Type", "application/json; charset=utf-8"),
+                ("Content-Length", str(len(body))),
+                ("Allow", "GET, POST"),
+            ],
+        )
         return [body]
 
-    status_code, data = handle_api_request(path, payload)
-    status_str = {200: "200 OK", 400: "400 Bad Request", 404: "404 Not Found"}.get(status_code, f"{status_code} Error")
+    parse_status, parsed_or_err = _read_and_parse_json_body(environ.get("wsgi.input"), environ.get("CONTENT_LENGTH"))
+    if parse_status != 200:
+        body = json.dumps(parsed_or_err, indent=2).encode("utf-8")
+        start_response(
+            _HTTP_STATUS_TEXT.get(parse_status, f"{parse_status} Error"),
+            [("Content-Type", "application/json; charset=utf-8"), ("Content-Length", str(len(body)))],
+        )
+        return [body]
+
+    status_code, data = handle_api_request(path, parsed_or_err)
     body = json.dumps(data, indent=2).encode("utf-8")
-    start_response(status_str, [("Content-Type", "application/json; charset=utf-8"), ("Content-Length", str(len(body)))])
+    start_response(
+        _HTTP_STATUS_TEXT.get(status_code, f"{status_code} Error"),
+        [("Content-Type", "application/json; charset=utf-8"), ("Content-Length", str(len(body)))],
+    )
     return [body]

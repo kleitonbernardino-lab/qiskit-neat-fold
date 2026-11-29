@@ -105,8 +105,8 @@ def test_fold_rzz_exact_global_phase_under_control_and_tiny_angles():
         )
 
         # Controlled circuit equivalence (global phase becomes relative phase on control qubit)
-        ctrl_orig = qc.control(1)
-        ctrl_folded = folded_qc.control(1)
+        ctrl_orig = qc.control(1, annotated=True)
+        ctrl_folded = folded_qc.control(1, annotated=True)
         assert Operator(ctrl_orig).equiv(Operator(ctrl_folded)), (
             f"Controlled equivalence failed for theta={theta}"
         )

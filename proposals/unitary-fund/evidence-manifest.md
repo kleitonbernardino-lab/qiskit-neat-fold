@@ -1,7 +1,7 @@
 # Evidence Manifest — Unitary Foundation Microgrant
 
 ## Scope & Scientific Alignment
-- **Project:** `qiskit-neat-fold` (`v0.1.0`)
+- **Project:** `qiskit-neat-fold` (`v0.1.1`)
 - **Core Capabilities:**
   - Exact analytical folding of bound $R_{ZZ}(\theta)$ angles to $(0, \pi/2]$ without spurious `GlobalPhaseGate` nodes.
   - Pre-dispatch static Clifford group membership check and first-order heuristic attenuation/RU cost proxy.

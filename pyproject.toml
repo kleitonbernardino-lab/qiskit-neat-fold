@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "qiskit-neat-fold"
-version = "0.1.0"
+version = "0.1.1"
 description = "Topological angle folding, pre-flight Clifford verification, and error mitigation conflict detection for IBM Quantum Runtime V2"
 readme = "README.md"
 requires-python = ">=3.10"

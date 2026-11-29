@@ -1,7 +1,7 @@
 # Experimental Context & Evidence Manifest — Deltakit Community Fund (Issue #437)
 
 ## Scope & Implementation Status
-- **Package:** `qiskit-neat-fold` (`v0.1.0`)
+- **Package:** `qiskit-neat-fold` (`v0.1.1`)
 - **Implemented & Unit-Tested Capabilities (Current Release):**
   1. `FoldRzzAnglePass`: Exact analytical angle folding for bound $R_{ZZ}(\theta)$ gates into $(0, \pi/2]$ using local single-qubit Clifford conjugations ($X, Z$), mapping odd multiples of $\pi$ to $Z \otimes Z$ and even multiples of $\pi$ to identity up to global phase.
   2. `NeatCliffordPreflight`: Zero-RU pre-dispatch static analyzer combining exact Clifford group membership checks (`qiskit.quantum_info.Clifford`) with a first-order heuristic attenuation & RU cost proxy.
