@@ -166,6 +166,32 @@ class PreflightResult:
     recommendations: List[str] = field(default_factory=list)
 
 
+# Public IBM Quantum Heron r2 calibration presets (extracted from public calibration CSVs)
+HERON_R2_CALIBRATION_PRESETS: Dict[str, Dict[str, Any]] = {
+    "ibm_kingston": {
+        "label": "IBM Kingston (Heron r2, 156q — Line 0-1-2 Mean, 2026-11-29 CSV)",
+        "avg_1q_error": 0.000215,
+        "avg_2q_error": 0.002940,
+        "avg_readout_error": 0.012818,
+        "calibration_source": "public_csv:ibm_kingston@2026-11-29T01:16:24Z(line_0_1_2_mean)",
+    },
+    "ibm_kingston_best_edge": {
+        "label": "IBM Kingston (Heron r2, 156q — Optimal Edge 1-2, 2026-11-29 CSV)",
+        "avg_1q_error": 0.000211,
+        "avg_2q_error": 0.000992,
+        "avg_readout_error": 0.009644,
+        "calibration_source": "public_csv:ibm_kingston@2026-11-29T01:16:24Z(edge_1_2)",
+    },
+    "ibm_marrakesh": {
+        "label": "IBM Marrakesh (Heron r2, 156q — Chip Median Public Calibration)",
+        "avg_1q_error": 0.000250,
+        "avg_2q_error": 0.002470,
+        "avg_readout_error": 0.015625,
+        "calibration_source": "public_csv:ibm_marrakesh(chip_median)",
+    },
+}
+
+
 class NeatCliffordPreflight:
     """Evaluates quantum circuits using a first-order heuristic attenuation proxy at 0.0 RU cost."""
 
@@ -223,6 +249,29 @@ class NeatCliffordPreflight:
             retention_threshold=retention_threshold,
             multi_qubit_weight=multi_qubit_weight,
             calibration_source=source_label,
+        )
+
+    @classmethod
+    def from_preset(
+        cls,
+        preset_name: str = "ibm_kingston",
+        retention_threshold: float = 0.40,
+        multi_qubit_weight: float = 6.0,
+    ) -> "NeatCliffordPreflight":
+        """Constructs an estimator from a public IBM Heron r2 calibration CSV preset."""
+        if preset_name not in HERON_R2_CALIBRATION_PRESETS:
+            raise ValueError(
+                f"Unknown calibration preset {preset_name!r}. "
+                f"Available presets: {sorted(HERON_R2_CALIBRATION_PRESETS)}"
+            )
+        cfg = HERON_R2_CALIBRATION_PRESETS[preset_name]
+        return cls(
+            avg_1q_error=cfg["avg_1q_error"],
+            avg_2q_error=cfg["avg_2q_error"],
+            avg_readout_error=cfg["avg_readout_error"],
+            retention_threshold=retention_threshold,
+            multi_qubit_weight=multi_qubit_weight,
+            calibration_source=cfg["calibration_source"],
         )
 
     @staticmethod

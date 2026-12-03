@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 190" width="720" height="190" role="img" aria-label="IBM Heron r2 2180ns Mid-Circuit Readout Timeline">
+  <rect width="720" height="190" rx="12" fill="#0c1220" stroke="#233554" stroke-width="1.5"/>
+  <text x="24" y="34" fill="#e2e8f0" font-family="system-ui,-apple-system,sans-serif" font-size="15" font-weight="700">Physical Timing Budget — 2-Round Z-Stabilizer on ibm_kingston (4,728 ns Total)</text>
+  <text x="24" y="54" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="11.5">Active unitary gates occupy only 7.78% (368 ns); dual 2,180 ns readout windows dominate 92.22% (4,360 ns)</text>
+
+  <!-- Timeline Bar (total width 672px = 4728 ns) -->
+  <!-- Round 1 Unitary: 184 ns -> 26.2px -->
+  <rect x="24" y="80" width="26" height="36" rx="3" fill="#00f2fe"/>
+  <!-- Mid-Circuit Readout (MCMR): 2180 ns -> 310px -->
+  <rect x="52" y="80" width="310" height="36" rx="3" fill="#8b5cf6"/>
+  <!-- Round 2 Unitary: 184 ns -> 26.2px -->
+  <rect x="364" y="80" width="26" height="36" rx="3" fill="#00f2fe"/>
+  <!-- Final Readout: 2180 ns -> 310px -->
+  <rect x="392" y="80" width="304" height="36" rx="3" fill="#6366f1"/>
+
+  <text x="207" y="102" text-anchor="middle" fill="#ffffff" font-family="ui-monospace,monospace" font-size="11.5" font-weight="700">Mid-Circuit Measure: 2,180 ns</text>
+  <text x="544" y="102" text-anchor="middle" fill="#ffffff" font-family="ui-monospace,monospace" font-size="11.5" font-weight="700">Final Measure: 2,180 ns</text>
+
+  <!-- Legend -->
+  <rect x="24" y="138" width="12" height="12" rx="2" fill="#00f2fe"/>
+  <text x="42" y="148" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11.5">Active 1Q/2Q Unitary (368 ns · 7.78%: SX=32ns, CZ=68ns)</text>
+
+  <rect x="382" y="138" width="12" height="12" rx="2" fill="#8b5cf6"/>
+  <text x="400" y="148" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11.5">Readout / Idle Decoherence Windows (4,360 ns · 92.22%)</text>
+
+  <text x="24" y="174" fill="#64748b" font-family="ui-monospace,monospace" font-size="10.5">Source: ibm_kingston_calibrations_2026-11-29T01_16_24Z.csv | T1(q1)=100.2 us | T2(q2)=108.9 us</text>
+</svg>

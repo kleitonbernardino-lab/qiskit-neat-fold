@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 260" width="720" height="260" role="img" aria-label="IBM Heron r2 Pre-Flight vs Physical Hardware Benchmark">
+  <rect width="720" height="260" rx="12" fill="#0c1220" stroke="#233554" stroke-width="1.5"/>
+  <text x="24" y="34" fill="#e2e8f0" font-family="system-ui,-apple-system,sans-serif" font-size="15" font-weight="700">IBM Heron r2 (ibm_kingston, 156q) — Job dc5o8c6q4uuc73aajg9g (N = 1,024 shots)</text>
+  <text x="24" y="54" fill="#94a3b8" font-family="system-ui,-apple-system,sans-serif" font-size="11.5">Canonical QEC Benchmark: Pre-Flight Screening (0.0 RU) vs Physical QPU Quiet Syndrome Survival</text>
+
+  <!-- Bar 1: Pre-Flight Prediction (Item 0) -->
+  <text x="24" y="92" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="12">Item 0 — Pre-Flight Est. (PASS, 0.0 RU)</text>
+  <rect x="275" y="78" width="360" height="20" rx="4" fill="#1e293b"/>
+  <rect x="275" y="78" width="354.3" height="20" rx="4" fill="#38bdf8"/>
+  <text x="646" y="93" fill="#38bdf8" font-family="ui-monospace,monospace" font-size="12" font-weight="700">98.41%</text>
+
+  <!-- Bar 2: Raw Physical QPU (Item 0) -->
+  <text x="24" y="130" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="12">Item 0 — Measured QPU Raw (1005/1024)</text>
+  <rect x="275" y="116" width="360" height="20" rx="4" fill="#1e293b"/>
+  <rect x="275" y="116" width="353.3" height="20" rx="4" fill="#10b981"/>
+  <text x="646" y="131" fill="#10b981" font-family="ui-monospace,monospace" font-size="12" font-weight="700">98.14%</text>
+
+  <!-- Bar 3: Readout-Mitigated QPU (Item 0) -->
+  <text x="24" y="168" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="12">Item 0 — Readout-Mitigated Syndrome</text>
+  <rect x="275" y="154" width="360" height="20" rx="4" fill="#1e293b"/>
+  <rect x="275" y="154" width="357.0" height="20" rx="4" fill="#34d399"/>
+  <text x="646" y="169" fill="#34d399" font-family="ui-monospace,monospace" font-size="12" font-weight="700">99.16%</text>
+
+  <!-- Bar 4: Corrupted Circuit (Item 1) -->
+  <text x="24" y="206" fill="#fda4af" font-family="system-ui,sans-serif" font-size="12" font-weight="600">Item 1 — Corrupted No-Reset (BLOCKED)</text>
+  <rect x="275" y="192" width="360" height="20" rx="4" fill="#1e293b"/>
+  <rect x="275" y="192" width="165.9" height="20" rx="4" fill="#f43f5e"/>
+  <text x="646" y="207" fill="#f43f5e" font-family="ui-monospace,monospace" font-size="12" font-weight="700">46.09%</text>
+
+  <text x="24" y="242" fill="#64748b" font-family="ui-monospace,monospace" font-size="10.5">Receipt SHA-256: 51ba0a579b5675ed1ec55ac1... | 1-sigma shot noise: +/-3.13% | Public benchmark fixture (MIT)</text>
+</svg>

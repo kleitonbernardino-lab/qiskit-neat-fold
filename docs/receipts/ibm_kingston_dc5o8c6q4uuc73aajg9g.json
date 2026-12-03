@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "receipt_type": "PRE_SIGNED_IBM_HARDWARE_BENCHMARK",
+  "job_id": "dc5o8c6q4uuc73aajg9g",
+  "backend": "ibm_kingston",
+  "architecture": "IBM Quantum Heron r2 (156-qubit Heavy-Hex)",
+  "calibration_snapshot": "ibm_kingston_calibrations_2026-11-29T01_16_24Z.csv",
+  "shots_per_pub": 1024,
+  "shot_noise_1sigma": 0.03125,
+  "public_calibration_tuples_line_0_1_2": {
+    "t_1q_ns": 32.0,
+    "t_2q_cz_ns": 68.0,
+    "t_readout_ns": 2180.0,
+    "e_sx_q1": 0.000211,
+    "e_cz_edge_0_1": 0.004887,
+    "e_cz_edge_1_2": 0.000992,
+    "e_readout_q1": 0.006348,
+    "e_readout_q2": 0.009644
+  },
+  "timing_profile": {
+    "unitary_active_ns": 368.0,
+    "readout_total_ns": 4360.0,
+    "critical_path_ns": 4728.0,
+    "readout_time_share_pct": 92.22
+  },
+  "benchmarks": {
+    "item_0_valid_2round_z_stabilizer": {
+      "preflight_verdict": "PASS",
+      "preflight_estimated_survival_pct": 98.41,
+      "measured_quiet_syndrome_pct": 98.14,
+      "quiet_syndrome_counts": {
+        "00": 1005,
+        "01": 11,
+        "10": 4,
+        "11": 4
+      },
+      "readout_mitigated_syndrome_pct": 99.16,
+      "measured_data_survival_pct": 98.83,
+      "data_counts": {
+        "00": 1012,
+        "01": 7,
+        "10": 5
+      }
+    },
+    "item_1_corrupted_no_reset_circuit": {
+      "preflight_verdict": "BLOCKED",
+      "measured_quiet_syndrome_pct": 46.09,
+      "quiet_syndrome_counts": {
+        "00": 472,
+        "01": 25,
+        "10": 10,
+        "11": 517
+      },
+      "defect_rate_pct": 53.91,
+      "discordant_01_vs_10": "25 vs 10 (2.50x T1 asymmetry)"
+    }
+  },
+  "bitarray_payload_sha256": {
+    "item_0_syn_bitarray_sha256": "3a259bbb36d885426e4343409d78b8ca86e5b2811566e8d8483809860249277d",
+    "item_0_dat_bitarray_sha256": "901004906317363af27a87c4bff79465fc69b40e846019bf09ab0503d28fabaa",
+    "item_1_syn_bitarray_sha256": "01eaefee07b59f15b4645a9513600eb3bc82f5144238caf3043e2fd815f4ea3a",
+    "item_1_dat_bitarray_sha256": "5fd7da75dd363e20d0d7f9ca4e4f115f498923f4cad9491439ce07f369ec9a07"
+  },
+  "grant_scope_boundary": {
+    "month_1_complete_mit": [
+      "FoldRzzAnglePass with exact unitary equivalence including +-pi -> Z0*Z1 boundary",
+      "NeatCliffordPreflight with public IBM Heron r2 calibration presets (0.0 RU)",
+      "MitigationConflictDetector (Mode A fractional gates vs Mode B twirling/PEC)",
+      "Pre-signed IBM Heron r2 hardware benchmark receipt (k=2 canonical circuits)"
+    ],
+    "months_2_3_grant_milestones": [
+      "Symbolic ParameterExpression folding & variational ansatz support",
+      "Native qiskit.transpiler StagedPassManager plugin entrypoints",
+      "Multi-circuit Trotter / QAOA Heron r2 benchmark suite & documentation"
+    ]
+  },
+  "receipt_sha256": "51ba0a579b5675ed1ec55ac1f228106d2c51562207f839aa5cde01d609881088"
+}
