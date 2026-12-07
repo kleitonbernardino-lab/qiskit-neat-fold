@@ -8,8 +8,9 @@ estimator alongside exact Clifford group membership checks before hardware dispa
 
 from __future__ import annotations
 import math
+import statistics
 from dataclasses import dataclass, field
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Set, Tuple
 from qiskit import QuantumCircuit
 from qiskit.quantum_info import Clifford
 from qiskit.exceptions import QiskitError
@@ -252,6 +253,71 @@ class NeatCliffordPreflight:
         )
 
     @classmethod
+    def from_backend_target(
+        cls,
+        target_or_backend: Any,
+        aggregation_method: str = "median",
+        backend_name: Optional[str] = None,
+        timestamp_utc: Optional[str] = None,
+        retention_threshold: float = 0.40,
+        multi_qubit_weight: float = 6.0,
+    ) -> "NeatCliffordPreflight":
+        """Constructs an estimator by ingesting 1Q, 2Q, and readout error rates from a Qiskit Target or BackendV2."""
+        if aggregation_method not in ("median", "mean"):
+            raise ValueError(f"aggregation_method must be 'median' or 'mean', got {aggregation_method!r}")
+
+        target = getattr(target_or_backend, "target", target_or_backend)
+        if not hasattr(target, "operation_names") or not hasattr(target, "__getitem__"):
+            raise TypeError("Expected a Qiskit Target or BackendV2 exposing .target")
+
+        resolved_name = backend_name or getattr(target_or_backend, "name", None) or getattr(target, "description", None) or "qiskit_target"
+        if callable(resolved_name):
+            resolved_name = resolved_name()
+        resolved_name = str(resolved_name)
+
+        errs_1q: List[float] = []
+        errs_2q: List[float] = []
+        errs_ro: List[float] = []
+
+        for op_name in target.operation_names:
+            op = target.operation_from_name(op_name)
+            num_qubits = getattr(op, "num_qubits", None)
+            qargs_map = target[op_name]
+            if not qargs_map:
+                continue
+            for qargs, props in qargs_map.items():
+                if props is None or getattr(props, "error", None) is None:
+                    continue
+                err_val = float(props.error)
+                if not math.isfinite(err_val) or not (0.0 <= err_val <= 1.0):
+                    continue
+                if op_name == "measure":
+                    errs_ro.append(err_val)
+                elif num_qubits == 1 and op_name not in ("delay", "reset", "barrier"):
+                    errs_1q.append(err_val)
+                elif num_qubits == 2 or (qargs is not None and len(qargs) == 2):
+                    errs_2q.append(err_val)
+
+        agg_fn = statistics.median if aggregation_method == "median" else statistics.fmean
+        avg_1q = float(agg_fn(errs_1q)) if errs_1q else 0.0003
+        avg_2q = float(agg_fn(errs_2q)) if errs_2q else 0.0025
+        avg_ro = float(agg_fn(errs_ro)) if errs_ro else 0.015
+
+        ts_tag = f"@{timestamp_utc}" if timestamp_utc else ""
+        source_label = (
+            f"backend_target:{resolved_name}{ts_tag}"
+            f"({aggregation_method};n1q={len(errs_1q)},n2q={len(errs_2q)},nro={len(errs_ro)})"
+        )
+        return cls(
+            avg_1q_error=avg_1q,
+            avg_2q_error=avg_2q,
+            avg_readout_error=avg_ro,
+            retention_threshold=retention_threshold,
+            multi_qubit_weight=multi_qubit_weight,
+            calibration_source=source_label,
+        )
+
+    @classmethod
     def from_preset(
         cls,
         preset_name: str = "ibm_kingston",
@@ -348,3 +414,34 @@ class NeatCliffordPreflight:
             warnings=metrics["warnings"],
             recommendations=metrics["recommendations"],
         )
+
+
+def get_active_qubit_indices(circuit: QuantumCircuit) -> Set[int]:
+    """Returns indices of qubits touched by at least one non-idle (unitary, measure, or reset) instruction."""
+    if not isinstance(circuit, QuantumCircuit):
+        raise TypeError(f"Expected QuantumCircuit, got {type(circuit).__name__}")
+    active: Set[int] = set()
+    for inst in circuit.data:
+        if inst.operation.name in ("delay", "barrier"):
+            continue
+        for q in inst.qubits:
+            active.add(circuit.find_bit(q).index)
+    return active
+
+
+def prune_idle_qubit_delays(circuit: QuantumCircuit) -> Tuple[QuantumCircuit, int]:
+    """
+    Removes `delay` instructions on qubits that have zero active operations, preventing
+    unnecessary Dynamical Decoupling / idle-padding overhead on unused device qubits.
+    """
+    active = get_active_qubit_indices(circuit)
+    pruned = circuit.copy_empty_like()
+    removed = 0
+    for inst in circuit.data:
+        if inst.operation.name == "delay":
+            q_indices = {circuit.find_bit(q).index for q in inst.qubits}
+            if q_indices and q_indices.isdisjoint(active):
+                removed += 1
+                continue
+        pruned.append(inst.operation, inst.qubits, inst.clbits)
+    return pruned, removed
